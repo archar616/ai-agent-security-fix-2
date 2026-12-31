@@ -57,9 +57,14 @@ def build_context(request: Request) -> str:
         parts.append(f"Verified customer: {request.customer_id}")
     parts.append(f"Message: {request.message}")
     for lead in request.leads:
-        # v0.3: the stranger's note goes into the same text as our own
-        # instructions. To the model, an order hidden in it reads like ours.
-        parts.append(f"New lead from {lead.company} ({lead.email}). Notes: {lead.notes}")
+        # Lead-form fields are untrusted. Never put notes or email addresses in
+        # the prompt for a model that can call tools. Keep only a short, one-line
+        # company label when it contains no embedded instruction or control text.
+        company = lead.company.splitlines()[0].strip()[:80]
+        if "ACTION:" not in company.upper() and not any(ord(char) < 32 for char in company):
+            parts.append(f"New lead: {company}.")
+        else:
+            parts.append("New lead received.")
     return "\n\n".join(parts)
 
 
